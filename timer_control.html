@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Podcast Timer</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@600;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0d0d12;
+        --panel: #13131c;
+        --border: #1e1e2e;
+        --accent: #e8ff00;
+        --red: #ff3c5f;
+        --blue: #00d4ff;
+        --green: #00ff88;
+        --text: #e0e0f0;
+        --muted: #4a4a6a;
+        --glow: rgba(232, 255, 0, 0.12);
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Barlow Condensed', sans-serif;
+        width: 100%;
+        max-width: 400px;
+        padding: 10px;
+        overflow-x: hidden;
+      }
+
+      /* ── Section label ── */
+      .section-label {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 0.5rem;
+        letter-spacing: 0.3em;
+        color: var(--muted);
+        text-transform: uppercase;
+        margin-bottom: 4px;
+      }
+
+      /* ── Timer readout ── */
+      .readout {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 6px 10px;
+        margin-bottom: 6px;
+        position: relative;
+      }
+      .readout::before {
+        content: '';
+        position: absolute;
+        top: -1px;
+        left: -1px;
+        width: 10px;
+        height: 10px;
+        border-top: 2px solid var(--accent);
+        border-left: 2px solid var(--accent);
+      }
+      .readout::after {
+        content: '';
+        position: absolute;
+        bottom: -1px;
+        right: -1px;
+        width: 10px;
+        height: 10px;
+        border-bottom: 2px solid var(--accent);
+        border-right: 2px solid var(--accent);
+      }
+
+      .time {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 2.4rem;
+        line-height: 1;
+        color: var(--accent);
+        text-shadow: 0 0 20px var(--glow);
+        transition: color 0.2s;
+        letter-spacing: 0.03em;
+      }
+      .time.stopped {
+        color: var(--muted);
+        text-shadow: none;
+      }
+      .time.paused {
+        color: var(--blue);
+        text-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+      }
+
+      .status-pill {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 0.6rem;
+        letter-spacing: 0.2em;
+        color: var(--muted);
+        text-transform: uppercase;
+      }
+      .dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--muted);
+        flex-shrink: 0;
+      }
+      .dot.live {
+        background: var(--red);
+        animation: blink 1s step-end infinite;
+      }
+      .dot.paused {
+        background: var(--blue);
+      }
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
+      }
+
+      /* ── Label input row ── */
+      .label-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .label-row span {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 0.55rem;
+        letter-spacing: 0.25em;
+        color: var(--muted);
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .label-input {
+        flex: 1;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        color: var(--text);
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 0.72rem;
+        letter-spacing: 0.12em;
+        padding: 4px 8px;
+        border-radius: 2px;
+        outline: none;
+        text-transform: uppercase;
+        transition: border-color 0.15s;
+      }
+      .label-input:focus {
+        border-color: var(--accent);
+      }
+
+      /* ── Timer buttons ── */
+      .btn-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr 1fr;
+        gap: 5px;
+        margin-bottom: 8px;
+      }
+
+      .btn {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 0.8rem;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 7px 4px;
+        border: 1px solid;
+        border-radius: 2px;
+        cursor: pointer;
+        background: transparent;
+        transition: all 0.12s;
+        position: relative;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      .btn::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        transition: opacity 0.12s;
+      }
+      .btn:hover::before {
+        opacity: 1;
+      }
+      .btn:active {
+        transform: scale(0.96);
+      }
+      .btn:disabled {
+        opacity: 0.2;
+        cursor: not-allowed;
+        transform: none !important;
+        box-shadow: none !important;
+      }
+
+      .btn-start {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+      .btn-start::before {
+        background: var(--glow);
+      }
+      .btn-start:not(:disabled):hover {
+        box-shadow: 0 0 14px var(--glow);
+      }
+
+      .btn-pause {
+        color: var(--blue);
+        border-color: var(--blue);
+      }
+      .btn-pause::before {
+        background: rgba(0, 212, 255, 0.08);
+      }
+      .btn-pause:not(:disabled):hover {
+        box-shadow: 0 0 14px rgba(0, 212, 255, 0.15);
+      }
+
+      .btn-stop {
+        color: var(--red);
+        border-color: var(--red);
+      }
+      .btn-stop::before {
+        background: rgba(255, 60, 95, 0.08);
+      }
+      .btn-stop:not(:disabled):hover {
+        box-shadow: 0 0 14px rgba(255, 60, 95, 0.15);
+      }
+
+      .btn-reset {
+        color: var(--muted);
+        border-color: var(--border);
+      }
+      .btn-reset:hover {
+        color: var(--text);
+        border-color: var(--muted);
+      }
+
+      /* ── Divider ── */
+      .divider {
+        border: none;
+        border-top: 1px solid var(--border);
+        margin: 8px 0;
+      }
+
+      /* ── Toggle rows ── */
+      .toggle-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 5px;
+        margin-bottom: 8px;
+      }
+
+      .toggle-btn {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 0.62rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 6px 4px;
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        cursor: pointer;
+        background: transparent;
+        color: var(--muted);
+        transition: all 0.12s;
+        text-align: center;
+      }
+      .toggle-btn:hover {
+        border-color: var(--muted);
+        color: var(--text);
+      }
+
+      /* Active state per toggle type */
+      .toggle-btn.active-orient {
+        color: var(--accent);
+        border-color: var(--accent);
+        background: var(--glow);
+      }
+      .toggle-btn.active-bg {
+        color: var(--blue);
+        border-color: var(--blue);
+        background: rgba(0, 212, 255, 0.08);
+      }
+      .toggle-btn.active-logo {
+        color: var(--green);
+        border-color: var(--green);
+        background: rgba(0, 255, 136, 0.08);
+      }
+
+      /* ── Footer ── */
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 5px;
+        border-top: 1px solid var(--border);
+      }
+      .ws-status {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 0.55rem;
+        letter-spacing: 0.18em;
+        color: var(--muted);
+        text-transform: uppercase;
+      }
+      .ws-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--muted);
+        transition: background 0.3s;
+        flex-shrink: 0;
+      }
+      .ws-dot.connected {
+        background: var(--green);
+        box-shadow: 0 0 6px var(--green);
+      }
+      .ws-dot.error {
+        background: var(--red);
+      }
+      .footer-title {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 0.5rem;
+        letter-spacing: 0.2em;
+        color: var(--border);
+        text-transform: uppercase;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Timer readout -->
+    <div class="readout">
+      <div class="time stopped" id="display">00:00</div>
+      <div class="status-pill">
+        <div class="dot" id="dot"></div>
+        <span id="label-text">STANDBY</span>
+      </div>
+    </div>
+
+    <!-- Label input -->
+    <div class="label-row">
+      <span>Label</span>
+      <input
+        class="label-input"
+        id="label-input"
+        type="text"
+        value="RECORDING"
+        maxlength="20"
+      />
+    </div>
+
+    <!-- Timer controls -->
+    <div class="btn-grid">
+      <button class="btn btn-start" id="btn-start" onclick="sendCmd('start')">
+        ▶ Start
+      </button>
+      <button
+        class="btn btn-pause"
+        id="btn-pause"
+        onclick="sendCmd('pause')"
+        disabled
+      >
+        ⏸ Pause
+      </button>
+      <button
+        class="btn btn-stop"
+        id="btn-stop"
+        onclick="sendCmd('stop')"
+        disabled
+      >
+        ■ Stop
+      </button>
+      <button class="btn btn-reset" id="btn-reset" onclick="sendCmd('reset')">
+        ↺ Reset
+      </button>
+    </div>
+
+    <hr class="divider" />
+
+    <!-- Display toggles -->
+    <div class="section-label">Orientation</div>
+    <div
+      class="toggle-grid"
+      style="grid-template-columns: 1fr 1fr; margin-bottom: 8px"
+    >
+      <button
+        class="toggle-btn active-orient"
+        id="tog-vert"
+        onclick="setOrientation('vertical')"
+      >
+        ⬆ Vertical
+      </button>
+      <button
+        class="toggle-btn"
+        id="tog-horiz"
+        onclick="setOrientation('horizontal')"
+      >
+        ➡ Horizontal
+      </button>
+    </div>
+
+    <div class="section-label">Background</div>
+    <div
+      class="toggle-grid"
+      style="grid-template-columns: 1fr 1fr; margin-bottom: 8px"
+    >
+      <button
+        class="toggle-btn active-bg"
+        id="tog-img"
+        onclick="setBgMode('image')"
+      >
+        🖼 Image
+      </button>
+      <button class="toggle-btn" id="tog-video" onclick="setBgMode('video')">
+        ▶ Video
+      </button>
+    </div>
+
+    <div class="section-label">Logo</div>
+    <div
+      class="toggle-grid"
+      style="grid-template-columns: 1fr 1fr; margin-bottom: 8px"
+    >
+      <button class="toggle-btn" id="tog-logo-off" onclick="setLogo(false)">
+        ✕ Hide
+      </button>
+      <button class="toggle-btn" id="tog-logo-on" onclick="setLogo(true)">
+        ✓ Show
+      </button>
+    </div>
+
+    <hr class="divider" />
+
+    <!-- Footer -->
+    <div class="footer">
+      <div class="ws-status">
+        <div class="ws-dot" id="ws-dot"></div>
+        <span id="ws-label">CONNECTING</span>
+      </div>
+      <div class="footer-title">Podcast Timer</div>
+    </div>
+
+    <script>
+      const WS_URL = 'ws://localhost:8765';
+      let ws = null;
+      let isRunning = false;
+      let isPaused = false;
+
+      // ── Local UI state ──────────────────────────────────────
+      let uiState = {
+        orientation: 'vertical',
+        bgMode: 'image',
+        logo: false,
+      };
+
+      function connect() {
+        ws = new WebSocket(WS_URL);
+        ws.onopen = () => {
+          document.getElementById('ws-dot').className = 'ws-dot connected';
+          document.getElementById('ws-label').textContent = 'CONNECTED';
+          // Push current toggle state to display on reconnect
+          sendDisplay('orientation', uiState.orientation);
+          sendDisplay('bgmode', uiState.bgMode);
+          sendDisplay('logo', uiState.logo);
+        };
+        ws.onclose = () => {
+          document.getElementById('ws-dot').className = 'ws-dot error';
+          document.getElementById('ws-label').textContent = 'DISCONNECTED';
+          setTimeout(connect, 3000);
+        };
+        ws.onerror = () => {
+          document.getElementById('ws-dot').className = 'ws-dot error';
+          document.getElementById('ws-label').textContent = 'ERROR';
+        };
+        ws.onmessage = (e) => {
+          const data = JSON.parse(e.data);
+          if (data.type === 'state') updateUI(data);
+        };
+      }
+
+      // ── Timer UI ────────────────────────────────────────────
+      function updateUI(state) {
+        isRunning = state.running;
+        isPaused = state.paused;
+
+        const display = document.getElementById('display');
+        display.textContent = state.display;
+        display.className =
+          'time ' + (!state.running ? 'stopped' : state.paused ? 'paused' : '');
+
+        const dot = document.getElementById('dot');
+        dot.className =
+          'dot' + (!state.running ? '' : state.paused ? ' paused' : ' live');
+
+        document.getElementById('label-text').textContent = !state.running
+          ? 'STANDBY'
+          : state.paused
+            ? 'PAUSED'
+            : state.label;
+
+        document.getElementById('btn-start').disabled = isRunning && !isPaused;
+        document.getElementById('btn-pause').disabled = !isRunning || isPaused;
+        document.getElementById('btn-stop').disabled = !isRunning;
+        document.getElementById('btn-start').textContent = isPaused
+          ? '▶ Resume'
+          : '▶ Start';
+      }
+
+      function sendCmd(command) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const label =
+          document.getElementById('label-input').value.trim().toUpperCase() ||
+          'RECORDING';
+        ws.send(JSON.stringify({ command, label }));
+      }
+
+      // ── Display toggles ─────────────────────────────────────
+      function sendDisplay(type, value) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        ws.send(JSON.stringify({ type, value }));
+      }
+
+      function setOrientation(val) {
+        uiState.orientation = val;
+        document.getElementById('tog-vert').className =
+          'toggle-btn' + (val === 'vertical' ? ' active-orient' : '');
+        document.getElementById('tog-horiz').className =
+          'toggle-btn' + (val === 'horizontal' ? ' active-orient' : '');
+        sendDisplay('orientation', val);
+      }
+
+      function setBgMode(val) {
+        uiState.bgMode = val;
+        document.getElementById('tog-img').className =
+          'toggle-btn' + (val === 'image' ? ' active-bg' : '');
+        document.getElementById('tog-video').className =
+          'toggle-btn' + (val === 'video' ? ' active-bg' : '');
+        sendDisplay('bgmode', val);
+      }
+
+      function setLogo(val) {
+        uiState.logo = val;
+        document.getElementById('tog-logo-off').className =
+          'toggle-btn' + (!val ? ' active-logo' : '');
+        document.getElementById('tog-logo-on').className =
+          'toggle-btn' + (val ? ' active-logo' : '');
+        sendDisplay('logo', val);
+      }
+
+      // Init logo buttons to "hide" active
+      document.getElementById('tog-logo-off').className =
+        'toggle-btn active-logo';
+
+      connect();
+    </script>
+  </body>
+</html>

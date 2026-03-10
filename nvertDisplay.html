@@ -1,0 +1,310 @@
+<!doctype html>
+<html>
+  <head>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #000;
+        font-family: 'Arial', sans-serif;
+        overflow: hidden;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* ── Background layer ── */
+      #bg-media {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: 1;
+      }
+
+      /* ── Logo overlay ── */
+      #logo {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-90deg);
+        max-width: 40%;
+        max-height: 40%;
+        object-fit: contain;
+        z-index: 10;
+        display: none;
+      }
+      #logo.visible {
+        display: block;
+      }
+
+      /* Logo in horizontal mode — no rotation, centered */
+      body.horizontal #logo {
+        transform: translate(-50%, -50%) rotate(0deg);
+      }
+
+      /* ── Clock + Timer shared base ── */
+      #floating-clock,
+      #floating-timer {
+        position: fixed;
+        z-index: 20;
+        top: 50%;
+        left: 150px;
+        transform: translate(-50%, -50%) rotate(-90deg);
+        padding: 20px 40px;
+        border-radius: 20px;
+        font-weight: bold;
+        text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.8);
+
+        white-space: nowrap;
+      }
+
+      /* Horizontal layout overrides */
+      body.horizontal #floating-clock,
+      body.horizontal #floating-timer {
+        left: 50%;
+        top: 90%;
+        transform: translate(-50%, -50%) rotate(0deg);
+      }
+
+      /* ── Clock ── */
+      #floating-clock {
+        font-size: 4rem;
+        color: white;
+        transition: opacity 0.4s ease;
+      }
+
+      /* ── Timer ── */
+      #floating-timer {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 7rem;
+        color: #e8ff00;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.4s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-shadow:
+          0 0 40px rgba(232, 255, 0, 0.5),
+          2px 2px 8px rgba(0, 0, 0, 0.9);
+      }
+
+      #floating-timer.paused {
+        color: #00d4ff;
+        text-shadow:
+          0 0 40px rgba(0, 212, 255, 0.4),
+          2px 2px 8px rgba(0, 0, 0, 0.9);
+      }
+
+      #timer-label {
+        font-size: 1.4rem;
+        letter-spacing: 0.4em;
+        color: rgba(255, 255, 255, 0.6);
+        font-weight: normal;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      #rec-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #ff3c5f;
+        display: inline-block;
+        animation: blink 1s step-end infinite;
+      }
+      #rec-dot.paused {
+        background: #00d4ff;
+        animation: none;
+      }
+
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
+      }
+
+      #timer-time {
+        line-height: 1;
+      }
+
+      /* ── Timer active state ── */
+      body.timer-active #floating-clock {
+        opacity: 0;
+        pointer-events: none;
+      }
+      body.timer-active #floating-timer {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Background: swapped between img and video by JS -->
+    <img id="bg-media" src="./backgroundPic.png" alt="Background" />
+
+    <!-- Logo centered overlay -->
+    <img id="logo" src="logo.png" alt="Logo" />
+
+    <!-- Clock -->
+    <div id="floating-clock"></div>
+
+    <!-- Timer -->
+    <div id="floating-timer">
+      <div id="timer-label">
+        <span id="rec-dot"></span>
+        <span id="label-text">RECORDING</span>
+      </div>
+      <div id="timer-time">00:00</div>
+    </div>
+
+    <script>
+      // ═══════════════════════════════════════════════════════
+      // STATE — driven by messages from timer_control.html
+      // ═══════════════════════════════════════════════════════
+      let currentState = {
+        orientation: 'vertical', // 'vertical' | 'horizontal'
+        bgMode: 'image', // 'image' | 'video'
+        logoVisible: false,
+      };
+
+      // ── Apply orientation ──────────────────────────────────
+      function applyOrientation(o) {
+        currentState.orientation = o;
+        if (o === 'horizontal') {
+          document.body.classList.add('horizontal');
+        } else {
+          document.body.classList.remove('horizontal');
+        }
+      }
+
+      // ── Apply background mode ──────────────────────────────
+      function applyBgMode(mode) {
+        currentState.bgMode = mode;
+        const container = document.getElementById('bg-media');
+        const parent = container.parentNode;
+
+        if (mode === 'video') {
+          // Replace img with video element
+          const vid = document.createElement('video');
+          vid.id = 'bg-media';
+          vid.autoplay = true;
+          vid.muted = true;
+          vid.loop = true;
+          vid.setAttribute('playsinline', '');
+          vid.style.cssText = container.style.cssText;
+
+          const src = document.createElement('source');
+          src.src = './backgroundVid.mp4';
+          src.type = 'video/mp4';
+          vid.appendChild(src);
+
+          parent.replaceChild(vid, container);
+
+          // Robust play — retry if autoplay blocked
+          vid.play().catch(() => {
+            document.addEventListener('click', () => vid.play(), {
+              once: true,
+            });
+          });
+
+          // Belt-and-suspenders: if ended fires despite loop, restart
+          vid.addEventListener('ended', () => {
+            vid.currentTime = 0;
+            vid.play();
+          });
+        } else {
+          // Replace video with img element
+          const img = document.createElement('img');
+          img.id = 'bg-media';
+          img.src = './backgroundPic.png';
+          img.alt = 'Background';
+          img.style.cssText = container.style.cssText;
+          parent.replaceChild(img, container);
+        }
+      }
+
+      // ── Apply logo visibility ──────────────────────────────
+      function applyLogo(visible) {
+        currentState.logoVisible = visible;
+        const logo = document.getElementById('logo');
+        if (visible) {
+          logo.classList.add('visible');
+        } else {
+          logo.classList.remove('visible');
+        }
+      }
+
+      // ── Apply timer state ──────────────────────────────────
+      function applyTimerState(state) {
+        const body = document.body;
+        const timerEl = document.getElementById('floating-timer');
+        const timeEl = document.getElementById('timer-time');
+        const labelEl = document.getElementById('label-text');
+        const dot = document.getElementById('rec-dot');
+
+        if (state.running) {
+          body.classList.add('timer-active');
+          timeEl.textContent = state.display;
+          labelEl.textContent = state.label || 'RECORDING';
+          if (state.paused) {
+            timerEl.classList.add('paused');
+            dot.classList.add('paused');
+          } else {
+            timerEl.classList.remove('paused');
+            dot.classList.remove('paused');
+          }
+        } else {
+          body.classList.remove('timer-active');
+          timeEl.textContent = state.display;
+        }
+      }
+
+      // ── Clock ──────────────────────────────────────────────
+      function updateClock() {
+        const now = new Date();
+        let h = now.getHours();
+        let m = now.getMinutes();
+        let s = now.getSeconds();
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        m = m < 10 ? '0' + m : m;
+        s = s < 10 ? '0' + s : s;
+        document.getElementById('floating-clock').innerText =
+          h + ':' + m + ':' + s + ' ' + ampm;
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      // ── WebSocket ──────────────────────────────────────────
+      const WS_URL = 'ws://localhost:8765';
+      let ws = null;
+
+      function connect() {
+        ws = new WebSocket(WS_URL);
+        ws.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+          if (data.type === 'state') applyTimerState(data);
+          if (data.type === 'orientation') applyOrientation(data.value);
+          if (data.type === 'bgmode') applyBgMode(data.value);
+          if (data.type === 'logo') applyLogo(data.value);
+        };
+        ws.onclose = () => setTimeout(connect, 3000);
+        ws.onerror = () => {};
+      }
+      connect();
+    </script>
+  </body>
+</html>

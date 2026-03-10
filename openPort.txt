@@ -1,0 +1,1 @@
+netsh advfirewall firewall add rule name="Podcast Timer WS" dir=in action=allow protocol=TCP localport=8765
